@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pomodoro Focus — Clean Timer</title>
+  <meta name="description" content="A minimal, elegant Pomodoro timer that helps you stay focused. Sessions tracked locally." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070A12; --surface: rgba(255,255,255,0.045); --border: rgba(255,255,255,0.09);
+      --text: #E8ECF6; --muted: #8B93A7; --blue: #5B8DEF; --purple: #9B6DFF; --cyan: #35E0C9;
+      --focus: #5B8DEF; --short: #35E0C9; --long: #9B6DFF;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+    header { width: 100%; padding: 16px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: rgba(7,10,18,0.85); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 10; }
+    .logo { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.02em; }
+    .logo span { color: var(--cyan); }
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; width: 100%; max-width: 520px; }
+    .mode-tabs { display: flex; gap: 8px; margin-bottom: 36px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 6px; }
+    .mode-tab { font-family: inherit; font-size: 0.88rem; font-weight: 600; padding: 10px 18px; border-radius: 10px; border: none; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s; }
+    .mode-tab.active { background: linear-gradient(100deg, var(--blue), var(--purple)); color: white; }
+    .timer-ring { position: relative; width: 280px; height: 280px; margin-bottom: 36px; }
+    .timer-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .timer-ring circle { fill: none; stroke-width: 8; stroke-linecap: round; }
+    .ring-bg { stroke: rgba(255,255,255,0.06); }
+    .ring-progress { stroke: var(--focus); transition: stroke-dashoffset 0.4s linear, stroke 0.3s; }
+    .timer-display { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; }
+    .time { font-size: 3.4rem; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
+    .label { font-size: 0.85rem; color: var(--muted); margin-top: 8px; text-transform: uppercase; letter-spacing: 0.12em; }
+    .controls { display: flex; gap: 14px; margin-bottom: 40px; }
+    .btn { font-family: inherit; font-size: 0.95rem; font-weight: 600; padding: 14px 28px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: all 0.2s; }
+    .btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(100deg, var(--blue), var(--purple)); border: none; color: white; }
+    .btn-primary:hover { box-shadow: 0 10px 28px -10px rgba(91,141,239,0.5); }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; text-align: center; }
+    .stat-value { font-family: 'JetBrains Mono', monospace; font-size: 1.6rem; font-weight: 500; color: var(--cyan); }
+    .stat-label { font-size: 0.78rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+    footer { padding: 20px; font-size: 0.8rem; color: var(--muted); text-align: center; }
+    @media (max-width: 480px) { .timer-ring { width: 240px; height: 240px; } .time { font-size: 2.8rem; } .mode-tab { padding: 8px 12px; font-size: 0.8rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">Pomodoro<span>.</span></div>
+    <div style="font-size:0.85rem;color:var(--muted)">Focus · Rest · Repeat</div>
+  </header>
+  <main>
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="focus">Focus</button>
+      <button class="mode-tab" data-mode="short">Short Break</button>
+      <button class="mode-tab" data-mode="long">Long Break</button>
+    </div>
+    <div class="timer-ring">
+      <svg viewBox="0 0 100 100">
+        <circle class="ring-bg" cx="50" cy="50" r="45" />
+        <circle class="ring-progress" cx="50" cy="50" r="45" stroke-dasharray="282.74" stroke-dashoffset="0" />
+      </svg>
+      <div class="timer-display">
+        <div class="time" id="time">25:00</div>
+        <div class="label" id="modeLabel">Focus Session</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn btn-primary" id="toggleBtn">Start</button>
+      <button class="btn" id="resetBtn">Reset</button>
+    </div>
+    <div class="stats">
+      <div class="stat-card"><div class="stat-value" id="sessionsToday">0</div><div class="stat-label">Sessions Today</div></div>
+      <div class="stat-card"><div class="stat-value" id="totalFocus">0m</div><div class="stat-label">Focus Time</div></div>
+    </div>
+  </main>
+  <footer>Runs entirely in your browser · Data stays local</footer>
+  <script>
+    const MODES = { focus: { minutes: 25, label: 'Focus Session', color: 'var(--focus)' }, short: { minutes: 5, label: 'Short Break', color: 'var(--short)' }, long: { minutes: 15, label: 'Long Break', color: 'var(--long)' } };
+    let mode = 'focus', totalSeconds = MODES.focus.minutes * 60, remaining = totalSeconds, running = false, interval = null;
+    const CIRC = 2 * Math.PI * 45;
+    const timeEl = document.getElementById('time'), modeLabel = document.getElementById('modeLabel'), toggleBtn = document.getElementById('toggleBtn'), resetBtn = document.getElementById('resetBtn'), progress = document.querySelector('.ring-progress'), sessionsEl = document.getElementById('sessionsToday'), totalFocusEl = document.getElementById('totalFocus');
+    function loadStats() {
+      const today = new Date().toDateString();
+      const data = JSON.parse(localStorage.getItem('pomodoro-stats') || '{}');
+      if (data.date !== today) { data.date = today; data.sessions = 0; data.focusMinutes = 0; localStorage.setItem('pomodoro-stats', JSON.stringify(data)); }
+      sessionsEl.textContent = data.sessions || 0; totalFocusEl.textContent = (data.focusMinutes || 0) + 'm'; return data;
+    }
+    function saveSession() {
+      const data = loadStats(); data.sessions = (data.sessions || 0) + 1; data.focusMinutes = (data.focusMinutes || 0) + MODES.focus.minutes;
+      localStorage.setItem('pomodoro-stats', JSON.stringify(data)); sessionsEl.textContent = data.sessions; totalFocusEl.textContent = data.focusMinutes + 'm';
+    }
+    function updateDisplay() {
+      const m = Math.floor(remaining / 60), s = remaining % 60;
+      timeEl.textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+      progress.style.strokeDashoffset = CIRC * (1 - remaining / totalSeconds);
+      progress.style.stroke = MODES[mode].color;
+    }
+    function setMode(newMode) {
+      if (running) return; mode = newMode; totalSeconds = MODES[mode].minutes * 60; remaining = totalSeconds;
+      modeLabel.textContent = MODES[mode].label;
+      document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+      updateDisplay();
+    }
+    function tick() {
+      if (remaining <= 0) {
+        clearInterval(interval); running = false; toggleBtn.textContent = 'Start';
+        if (mode === 'focus') saveSession();
+        try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const o = ctx.createOscillator(); const g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value = 880; g.gain.setValueAtTime(0.15, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8); o.start(); o.stop(ctx.currentTime + 0.8); } catch(e) {}
+        return;
+      }
+      remaining--; updateDisplay();
+    }
+    toggleBtn.addEventListener('click', () => {
+      if (running) { clearInterval(interval); running = false; toggleBtn.textContent = 'Start'; }
+      else { running = true; toggleBtn.textContent = 'Pause'; interval = setInterval(tick, 1000); }
+    });
+    resetBtn.addEventListener('click', () => { clearInterval(interval); running = false; toggleBtn.textContent = 'Start'; remaining = totalSeconds; updateDisplay(); });
+    document.querySelectorAll('.mode-tab').forEach(tab => tab.addEventListener('click', () => setMode(tab.dataset.mode)));
+    loadStats(); updateDisplay();
+  </script>
+</body>
+</html>
